@@ -1,0 +1,241 @@
+{
+  "name": "Daily Show HN Launches -> B2B Tech-Stack & Email Enrichment -> Sheets & Slack",
+  "nodes": [
+    {
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cron",
+              "value": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fetch-show-hn",
+      "name": "Fetch Show HN Startup Signals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [500, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~hn-startup-signal-radar/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "{\"mode\":\"show_hn\",\"minPoints\":15,\"maxItems\":20}"
+      }
+    },
+    {
+      "id": "extract-domains",
+      "name": "Extract Unique Startup Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Extract clean domains from HN items\nconst items = $input.all();\nconst skipDomains = ['github.com', 'ycombinator.com', 'twitter.com', 'youtube.com', 'x.com'];\nconst domains = new Set();\n\nfor (const item of items) {\n  const data = item.json;\n  // Check both url and externalUrl fields\n  for (const field of ['url', 'externalUrl']) {\n    if (data[field]) {\n      try {\n        const url = new URL(data[field]);\n        const hostname = url.hostname.replace(/^www\\./, '').toLowerCase();\n        if (!skipDomains.some(d => hostname === d || hostname.endsWith('.' + d))) {\n          domains.add(hostname);\n        }\n      } catch (e) {\n        // Invalid URL, skip\n      }\n    }\n  }\n}\n\nconst uniqueDomains = Array.from(domains);\nreturn [{ json: { domains: uniqueDomains.slice(0, 20), sourceCount: uniqueDomains.length } }];"
+      }
+    },
+    {
+      "id": "has-domains",
+      "name": "Has Domains?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1000, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.sourceCount}}",
+              "operation": "greaterThan",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "enrich-domains",
+      "name": "Enrich Domains with Tech-Stack & Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1250, 200],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~seo-tech-lead-enricher/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\"domains\":\"={{$json.domains}}\",\"checkContactPages\":true,\"maxDomains\":20}"
+      }
+    },
+    {
+      "id": "format-leads",
+      "name": "Format Qualified B2B Leads",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [1500, 200],
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "domain",
+              "value": "={{$json.domain}}"
+            },
+            {
+              "name": "primaryEmail",
+              "value": "={{$json.primaryEmail || ''}}"
+            },
+            {
+              "name": "techStack",
+              "value": "={{JSON.stringify($json.techStack || [])}}"
+            },
+            {
+              "name": "seoScore",
+              "value": "={{$json.seoScore || 0}}"
+            },
+            {
+              "name": "hasCareersPage",
+              "value": "={{$json.hasCareersPage || false}}"
+            },
+            {
+              "name": "url",
+              "value": "={{$json.url || ''}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "slack-webhook",
+      "name": "Slack / Webhook Alert Placeholder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1750, 200],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\"text\":\"*Daily Show HN B2B Leads*\\nFound *{{$json.length}}* qualified companies:\\n{{$json.map(l => `• <${l.url}|${l.domain}> - ${l.primaryEmail || 'no email'} - Tech: ${JSON.parse(l.techStack).slice(0,3).join(', ')}`).join('\\n')}}\"}"
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Show HN Startup Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Show HN Startup Signals": {
+      "main": [
+        [
+          {
+            "node": "Extract Unique Startup Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Unique Startup Domains": {
+      "main": [
+        [
+          {
+            "node": "Has Domains?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Domains?": {
+      "main": [
+        [
+          {
+            "node": "Enrich Domains with Tech-Stack & Emails",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Enrich Domains with Tech-Stack & Emails": {
+      "main": [
+        [
+          {
+            "node": "Format Qualified B2B Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Qualified B2B Leads": {
+      "main": [
+        [
+          {
+            "node": "Slack / Webhook Alert Placeholder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {},
+  "tags": []
+}

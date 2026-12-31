@@ -1,0 +1,132 @@
+{
+  "name": "Weekly Competitor iOS App Pain-Point & ASO Digest -> Notion / Slack",
+  "nodes": [
+    {
+      "id": "schedule-trigger-1",
+      "name": "Weekly Monday 08:00 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300],
+      "parameters": {
+        "rule": {
+          "recurrence": "weekly",
+          "weekDays": ["monday"],
+          "hour": 8,
+          "minute": 0,
+          "timezone": "UTC"
+        }
+      }
+    },
+    {
+      "id": "http-request-apify-1",
+      "name": "Run App Store ASO & Pain-Point Extractor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [500, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~appstore-aso-intel/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"searchTerms\": [\"habit tracker\"],\n  \"country\": \"us\",\n  \"limit\": 10,\n  \"includeReviews\": true\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "code-summarize-1",
+      "name": "Summarize Top Pain Points",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nif (!items.length) return [{ json: { digest: 'No data returned from Apify actor.' } }];\n\nconst apps = items.map(item => item.json);\n\n// Aggregate pain-point clusters across all apps\nconst clusterCounts = {};\nconst reviewExcerpts = [];\n\nfor (const app of apps) {\n  if (app.painPointClusters) {\n    for (const [cluster, count] of Object.entries(app.painPointClusters)) {\n      clusterCounts[cluster] = (clusterCounts[cluster] || 0) + count;\n    }\n  }\n  if (app.recentReviews) {\n    for (const review of app.recentReviews) {\n      if (review.rating <= 2 && review.text) {\n        reviewExcerpts.push({\n          app: app.name || app.trackId,\n          rating: review.rating,\n          text: review.text.slice(0, 200),\n          date: review.date\n        });\n      }\n    }\n  }\n}\n\n// Sort clusters by frequency\nconst sortedClusters = Object.entries(clusterCounts)\n  .sort((a, b) => b[1] - a[1])\n  .slice(0, 8);\n\n// Sort excerpts by date descending, take top 5\nconst topExcerpts = reviewExcerpts\n  .sort((a, b) => new Date(b.date) - new Date(a.date))\n  .slice(0, 5);\n\n// Build markdown digest\nconst lines = [];\nlines.push('# 📱 Weekly Competitor iOS App Pain-Point & ASO Digest');\nlines.push(`_Generated: ${new Date().toISOString().split('T')[0]}_`);\nlines.push('');\nlines.push('## 🔍 Top Pain-Point Clusters');\nif (sortedClusters.length) {\n  for (const [cluster, count] of sortedClusters) {\n    lines.push(`- **${cluster.replace(/_/g, ' ')}**: ${count} mentions`);\n  }\n} else {\n  lines.push('_No pain-point clusters detected._');\n}\nlines.push('');\nlines.push('## ⭐ Low-Rating Review Excerpts (≤2 stars)');\nif (topExcerpts.length) {\n  for (const ex of topExcerpts) {\n    lines.push(`> **${ex.app}** (⭐${ex.rating}) — ${ex.date.split('T')[0]}`);\n    lines.push(`> ${ex.text}...`);\n    lines.push('');\n  }\n} else {\n  lines.push('_No low-rating reviews fetched._');\n}\nlines.push('');\nlines.push('## 📊 Apps Analyzed');\nfor (const app of apps.slice(0, 10)) {\n  lines.push(`- **${app.name || 'Unknown'}** (ID: ${app.trackId}) — Rank: ${app.rank || 'N/A'}, Rating: ${app.averageRating || 'N/A'}, Reviews: ${app.reviewCount || 0}`);\n}\n\nreturn [{ json: { digest: lines.join('\\n') } }];"
+      }
+    },
+    {
+      "id": "http-request-webhook-1",
+      "name": "Post Digest to Slack / Notion Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1000, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_OR_NOTION_WEBHOOK_URL}}",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"text\": \"={{$json.digest}}\"\n}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Monday 08:00 UTC": {
+      "main": [
+        [
+          {
+            "node": "Run App Store ASO & Pain-Point Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run App Store ASO & Pain-Point Extractor": {
+      "main": [
+        [
+          {
+            "node": "Summarize Top Pain Points",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Top Pain Points": {
+      "main": [
+        [
+          {
+            "node": "Post Digest to Slack / Notion Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [
+    "weekly",
+    "competitor-analysis",
+    "aso",
+    "pain-points",
+    "slack",
+    "notion"
+  ]
+}

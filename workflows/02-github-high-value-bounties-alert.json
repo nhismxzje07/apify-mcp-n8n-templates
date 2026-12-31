@@ -1,0 +1,163 @@
+{
+  "name": "Daily High-Value GitHub Cash Bounties (>= $250, Low Competition) -> Telegram / Discord Alert",
+  "nodes": [
+    {
+      "id": "schedule-trigger",
+      "name": "Daily 09:00 UTC Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [250, 300],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "cronExpression": "0 9 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "scan-bounties",
+      "name": "Scan Live GitHub Cash Bounties",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [500, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~github-bounty-oss-radar/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"queries\": [\n    \"label:bounty state:open is:issue\",\n    \"\\\"@algora-pbc\\\" state:open is:issue\",\n    \"label:\\\"💎 Bounty\\\" state:open is:issue\"\n  ],\n  \"minBountyUsd\": 250,\n  \"maxItems\": 30\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "filter-bounties",
+      "name": "Filter Low-Competition Bounties",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [750, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\n\n// Filter: bountyUsd >= 250 and comments <= 3\nconst filtered = items\n  .map(item => item.json)\n  .filter(item => (item.bountyUsd ?? 0) >= 250 && (item.comments ?? 0) <= 3)\n  .sort((a, b) => (b.bountyUsd ?? 0) - (a.bountyUsd ?? 0));\n\nif (filtered.length === 0) {\n  return [{ json: { count: 0, message: '' } }];\n}\n\n// Build markdown digest\nconst lines = filtered.map((item, idx) => {\n  const title = item.title || 'Untitled';\n  const url = item.url || item.html_url || '#';\n  const bounty = item.bountyUsd ? `$${item.bountyUsd.toLocaleString()}` : 'N/A';\n  const comments = item.comments ?? 0;\n  const repo = item.repository?.full_name || item.repo || 'Unknown repo';\n  const labels = (item.labels || []).map(l => l.name || l).join(', ') || 'none';\n  return `${idx + 1}. [${title}](${url}) — **${bounty}** • 💬 ${comments} • ${repo} • Labels: ${labels}`;\n});\n\nconst message = [\n  `🎯 **${filtered.length} High-Value Low-Competition Bounties Found** (>= $250, ≤ 3 comments)`,\n  '',\n  ...lines,\n  '',\n  `_Scanned at ${new Date().toISOString()} UTC_`\n].join('\\n');\n\nreturn [{ json: { count: filtered.length, message, items: filtered } }];"
+      }
+    },
+    {
+      "id": "check-bounties",
+      "name": "Any Fresh Bounties?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1000, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.count}}",
+              "operation": "greater",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "send-alert",
+      "name": "Send Telegram / Discord Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1250, 200],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.DISCORD_OR_TELEGRAM_WEBHOOK_URL}}",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"content\": \"={{$json.message}}\"\n}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Daily 09:00 UTC Trigger": {
+      "main": [
+        [
+          {
+            "node": "Scan Live GitHub Cash Bounties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Live GitHub Cash Bounties": {
+      "main": [
+        [
+          {
+            "node": "Filter Low-Competition Bounties",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Low-Competition Bounties": {
+      "main": [
+        [
+          {
+            "node": "Any Fresh Bounties?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Fresh Bounties?": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram / Discord Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [
+    "github",
+    "bounty",
+    "telegram",
+    "discord",
+    "apify",
+    "daily"
+  ]
+}

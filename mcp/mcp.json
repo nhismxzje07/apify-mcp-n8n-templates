@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "apify-nhismxzje-data-tools": {
+      "url": "https://mcp.apify.com?tools=actors,nhismxzje/seo-tech-lead-enricher,nhismxzje/appstore-aso-intel,nhismxzje/github-bounty-oss-radar,nhismxzje/hn-startup-signal-radar",
+      "headers": {
+        "Authorization": "Bearer ${APIFY_TOKEN}"
+      }
+    }
+  }
+}
