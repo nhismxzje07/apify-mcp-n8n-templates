@@ -1,0 +1,255 @@
+{
+  "name": "ATS Hiring Velocity (Greenhouse/Lever/Ashby) -> B2B Tech-Stack & SEO Enricher -> Slack & Sheets",
+  "nodes": [
+    {
+      "id": "schedule-trigger",
+      "name": "Weekly Monday 08:30 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [220, 300],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "cronExpression": "30 8 * * 1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ats-radar",
+      "name": "Fetch ATS Hiring Velocity",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [470, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~ats-hiring-signal-radar/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"targets\": [\n    { \"provider\": \"greenhouse\", \"boardToken\": \"stripe\", \"companyName\": \"Stripe\" },\n    { \"provider\": \"ashby\", \"boardToken\": \"linear\", \"companyName\": \"Linear\" },\n    { \"provider\": \"lever\", \"boardToken\": \"palantir\", \"companyName\": \"Palantir\" }\n  ],\n  \"outputMode\": \"company_summary\",\n  \"remoteOnly\": false\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "filter-and-map",
+      "name": "Filter High-Velocity Accounts & Map Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Map ATS board tokens to company websites (extend this map for your target account list)\nconst domainMap = {\n  stripe: 'stripe.com',\n  linear: 'linear.app',\n  palantir: 'palantir.com'\n};\n\nconst accounts = $input.all()\n  .map((item) => item.json)\n  .filter((r) => !r.error && (r.totalOpenRoles || 0) > 0)\n  .filter((r) => (r.rolesPostedLast30d || 0) >= 3 || (r.aiMlRoles || 0) >= 1);\n\nconst domains = [];\nconst hiringByDomain = {};\n\nfor (const acc of accounts) {\n  const token = String(acc.boardToken || '').toLowerCase();\n  const domain = domainMap[token] || `${token}.com`;\n  if (!domains.includes(domain)) domains.push(domain);\n  hiringByDomain[domain] = {\n    companyName: acc.companyName || token,\n    provider: acc.provider,\n    boardToken: token,\n    boardUrl: acc.boardUrl || '',\n    totalOpenRoles: acc.totalOpenRoles || 0,\n    engineeringRoles: acc.engineeringRoles || 0,\n    salesGtmRoles: acc.salesGtmRoles || 0,\n    aiMlRoles: acc.aiMlRoles || 0,\n    remoteRatioPct: acc.remoteRatioPct || 0,\n    rolesPostedLast7d: acc.rolesPostedLast7d || 0,\n    rolesPostedLast30d: acc.rolesPostedLast30d || 0,\n    compensationDisclosedCount: acc.compensationDisclosedCount || 0,\n    salaryMinUsd: acc.salaryMinUsd ?? null,\n    salaryMaxUsd: acc.salaryMaxUsd ?? null,\n    atsTechStack: acc.detectedTechStack || []\n  };\n}\n\nreturn [{ json: { domains, accountCount: domains.length, hiringByDomain } }];"
+      }
+    },
+    {
+      "id": "has-accounts",
+      "name": "Has Active Accounts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [960, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.accountCount}}",
+              "operation": "greaterThan",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "enrich-domains",
+      "name": "Enrich Company Domains (Tech-Stack & SEO)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1210, 220],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~seo-tech-lead-enricher/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"domains\": {{JSON.stringify($json.domains)}},\n  \"checkContactPages\": true,\n  \"maxDomains\": 50\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "merge-outbound-rows",
+      "name": "Merge Hiring Signals + Enriched Domain Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1460, 220],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const hiringByDomain = $('Filter High-Velocity Accounts & Map Domains').first().json.hiringByDomain || {};\n\nconst rows = $input.all().map((item) => {\n  const seo = item.json || {};\n  const domain = String(seo.domain || '').replace(/^www\\./, '').toLowerCase();\n  const hiring = hiringByDomain[domain] || {};\n  const combinedStack = Array.from(new Set([...(hiring.atsTechStack || []), ...(seo.techStack || [])]));\n  return {\n    json: {\n      companyName: hiring.companyName || domain,\n      domain,\n      provider: hiring.provider || '',\n      totalOpenRoles: hiring.totalOpenRoles || 0,\n      rolesPostedLast7d: hiring.rolesPostedLast7d || 0,\n      rolesPostedLast30d: hiring.rolesPostedLast30d || 0,\n      engineeringRoles: hiring.engineeringRoles || 0,\n      salesGtmRoles: hiring.salesGtmRoles || 0,\n      aiMlRoles: hiring.aiMlRoles || 0,\n      remoteRatioPct: hiring.remoteRatioPct || 0,\n      salaryMinUsd: hiring.salaryMinUsd ?? '',\n      salaryMaxUsd: hiring.salaryMaxUsd ?? '',\n      primaryEmail: seo.primaryEmail || '',\n      seoScore: seo.seoScore ?? 0,\n      hasCareersPage: Boolean(seo.hasCareersPage),\n      combinedTechStack: combinedStack.join(', '),\n      boardUrl: hiring.boardUrl || '',\n      websiteUrl: seo.url || `https://${domain}`\n    }\n  };\n});\n\nreturn rows;"
+      }
+    },
+    {
+      "id": "slack-digest",
+      "name": "Send Slack Outbound Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1720, 140],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"text\": \"{{'ATS Hiring Velocity Digest (' + $json.companyName + ') | ' + $json.totalOpenRoles + ' open roles (' + $json.rolesPostedLast30d + ' in 30d, ' + $json.aiMlRoles + ' AI/ML) | SEO ' + $json.seoScore + ' | ' + ($json.primaryEmail || 'no public email') + ' | Stack: ' + $json.combinedTechStack}}\"\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "sheets-webhook",
+      "name": "Sheets / CRM Row Payload (Replace with Google Sheets Node)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [1720, 320],
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "companyName", "value": "={{$json.companyName}}" },
+            { "name": "domain", "value": "={{$json.domain}}" },
+            { "name": "provider", "value": "={{$json.provider}}" },
+            { "name": "totalOpenRoles", "value": "={{String($json.totalOpenRoles)}}" },
+            { "name": "rolesPostedLast7d", "value": "={{String($json.rolesPostedLast7d)}}" },
+            { "name": "rolesPostedLast30d", "value": "={{String($json.rolesPostedLast30d)}}" },
+            { "name": "aiMlRoles", "value": "={{String($json.aiMlRoles)}}" },
+            { "name": "remoteRatioPct", "value": "={{String($json.remoteRatioPct)}}" },
+            { "name": "primaryEmail", "value": "={{$json.primaryEmail}}" },
+            { "name": "seoScore", "value": "={{String($json.seoScore)}}" },
+            { "name": "combinedTechStack", "value": "={{$json.combinedTechStack}}" },
+            { "name": "boardUrl", "value": "={{$json.boardUrl}}" }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Monday 08:30 UTC": {
+      "main": [
+        [
+          {
+            "node": "Fetch ATS Hiring Velocity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch ATS Hiring Velocity": {
+      "main": [
+        [
+          {
+            "node": "Filter High-Velocity Accounts & Map Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter High-Velocity Accounts & Map Domains": {
+      "main": [
+        [
+          {
+            "node": "Has Active Accounts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Active Accounts?": {
+      "main": [
+        [
+          {
+            "node": "Enrich Company Domains (Tech-Stack & SEO)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Enrich Company Domains (Tech-Stack & SEO)": {
+      "main": [
+        [
+          {
+            "node": "Merge Hiring Signals + Enriched Domain Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Hiring Signals + Enriched Domain Data": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Outbound Digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Sheets / CRM Row Payload (Replace with Google Sheets Node)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    "ats",
+    "hiring-signals",
+    "b2b-outbound",
+    "lead-enrichment",
+    "apify",
+    "slack",
+    "sheets"
+  ]
+}

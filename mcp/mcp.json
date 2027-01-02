@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "apify-nhismxzje-data-tools": {
-      "url": "https://mcp.apify.com?tools=actors,nhismxzje/seo-tech-lead-enricher,nhismxzje/appstore-aso-intel,nhismxzje/github-bounty-oss-radar,nhismxzje/hn-startup-signal-radar",
+      "url": "https://mcp.apify.com?tools=actors,nhismxzje/seo-tech-lead-enricher,nhismxzje/appstore-aso-intel,nhismxzje/github-bounty-oss-radar,nhismxzje/hn-startup-signal-radar,nhismxzje/ats-hiring-signal-radar",
       "headers": {
         "Authorization": "Bearer ${APIFY_TOKEN}"
       }

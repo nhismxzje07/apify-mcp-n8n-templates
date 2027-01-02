@@ -1,0 +1,62 @@
+# Nhim Nguyen (nhismxzje) — Browserless Apify MCP Data Tools & n8n Templates
+
+> Five fast, plain-HTTP Apify Actors designed for AI agents (MCP) and n8n automation. Zero headless Chrome overhead, ~50-159 MB RAM, 1.2-4.7s runtime, and push-before-charge Pay-Per-Event (PPE) billing where errors or empty results cost $0.
+
+## MCP Endpoint (All 5 Tools)
+- Direct URL: `https://mcp.apify.com?tools=actors,nhismxzje/seo-tech-lead-enricher,nhismxzje/appstore-aso-intel,nhismxzje/github-bounty-oss-radar,nhismxzje/hn-startup-signal-radar,nhismxzje/ats-hiring-signal-radar`
+- Config JSON: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/mcp/mcp.json
+- Auth header: `Authorization: Bearer ${APIFY_TOKEN}`
+
+## Tools, Endpoints, Benchmarks & Confirmed PPE Pricing
+
+### 1. `nhismxzje/seo-tech-lead-enricher`
+- Store: https://apify.com/nhismxzje/seo-tech-lead-enricher
+- Live Example: https://apify.com/nhismxzje/seo-tech-lead-enricher/examples/saas-domain-lead-enrichment
+- API Endpoint: `POST https://api.apify.com/v2/acts/nhismxzje~seo-tech-lead-enricher/run-sync-get-dataset-items`
+- Purpose: Plain-HTTP company domain enrichment returning tech stack, SEO health score, robots.txt/sitemap status, careers page URL, and public contact emails.
+- Verified Benchmark: 3.42s on 132 MB RSS (6 Show HN domains); 3.7s on 148 MB RAM (n8n.io + cal.com).
+- Pricing (`domain-enriched`): Free $0.0050 | Bronze $0.0040 | Silver $0.0032 | Gold $0.0025 (0 on error).
+
+### 2. `nhismxzje/appstore-aso-intel`
+- Store: https://apify.com/nhismxzje/appstore-aso-intel
+- Live Example: https://apify.com/nhismxzje/appstore-aso-intel/examples/habit-tracker-aso-painpoints
+- API Endpoint: `POST https://api.apify.com/v2/acts/nhismxzje~appstore-aso-intel/run-sync-get-dataset-items`
+- Purpose: iOS App Store metadata and recent 1-3 star review pain-point clustering (pricing/paywall, sync, crashes, ads, missing features).
+- Verified Benchmark: 3.8s on 94 MB max RSS (3 habit tracker apps, 60 recent reviews, 13 negative 1-3 star).
+- Pricing: `app-analyzed` Free $0.0035 | Bronze $0.0028 | Silver $0.0022 | Gold $0.0018; `review-batch` Free $0.0020 | Bronze $0.0016 | Silver $0.0012 | Gold $0.0010 (0 on error).
+
+### 3. `nhismxzje/github-bounty-oss-radar`
+- Store: https://apify.com/nhismxzje/github-bounty-oss-radar
+- Live Example: https://apify.com/nhismxzje/github-bounty-oss-radar/examples/high-value-github-cash-bounties
+- API Endpoint: `POST https://api.apify.com/v2/acts/nhismxzje~github-bounty-oss-radar/run-sync-get-dataset-items`
+- Purpose: GitHub Search API scanner for open USD cash bounties with parsed dollar payout amounts and comment counts for competition filtering.
+- Verified Benchmark: 2.2s on 57 MB peak footprint (25 open USD cash bounties).
+- Pricing (`bounty-extracted`): Free $0.0035 | Bronze $0.0030 | Silver $0.0025 | Gold $0.0020 (0 on error).
+
+### 4. `nhismxzje/hn-startup-signal-radar`
+- Store: https://apify.com/nhismxzje/hn-startup-signal-radar
+- Live Example: https://apify.com/nhismxzje/hn-startup-signal-radar/examples/daily-show-hn-startup-leads
+- API Endpoint: `POST https://api.apify.com/v2/acts/nhismxzje~hn-startup-signal-radar/run-sync-get-dataset-items`
+- Purpose: Hacker News Algolia API monitor for Show HN launches and startup signals with points, URLs, and metadata.
+- Verified Benchmark: 1.17s on 90 MB RSS (20 Show HN stories -> 6 startup domains).
+- Pricing (`signal-extracted`): Free $0.0020 | Bronze $0.0016 | Silver $0.0012 | Gold $0.0010 (0 on error).
+
+### 5. `nhismxzje/ats-hiring-signal-radar`
+- Store: https://apify.com/nhismxzje/ats-hiring-signal-radar
+- Live Example: https://apify.com/nhismxzje/ats-hiring-signal-radar/examples/b2b-ats-hiring-velocity
+- API Endpoint: `POST https://api.apify.com/v2/acts/nhismxzje~ats-hiring-signal-radar/run-sync-get-dataset-items`
+- Purpose: Public Greenhouse, Lever, and Ashby job board API radar returning hiring velocity (7d/30d), department mix (Eng/Sales/AI), remote ratio, disclosed salary ranges, and tech-stack keywords.
+- Verified Benchmark: 2.31s actor / 2.53s real on 123 MB peak footprint (Stripe 716 roles, Linear 31 roles, Palantir 315 roles).
+- Pricing: `company-hiring-profile` (primary) Free $0.0060 | Bronze $0.0050 | Silver $0.0040 | Gold $0.0030; `job-posting-extracted` (`outputMode: "jobs"` only) Free $0.0015 | Bronze $0.0012 | Silver $0.0010 | Gold $0.0008 (0 on error).
+
+## n8n Workflow Templates (Raw JSON URLs)
+- 01 Show HN to B2B Lead Enrichment: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/01-hn-to-b2b-lead-enrichment.json
+- 02 GitHub High-Value Bounties Alert: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/02-github-high-value-bounties-alert.json
+- 03 App Store Competitor Pain-Points Digest: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/03-appstore-competitor-painpoints-digest.json
+- 04 ATS Hiring Velocity to Outbound: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/04-ats-hiring-velocity-to-outbound.json
+
+## Creator
+- Brand: Nhim Nguyen (`nhismxzje`)
+- Apify Profile: https://apify.com/nhismxzje
+- GitHub Repo: https://github.com/nhismxzje07/apify-mcp-n8n-templates
+- X: https://x.com/nhismxzje
