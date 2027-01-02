@@ -1,10 +1,14 @@
 # Browserless Apify MCP Data Tools & n8n Automation Templates
 
-5 fast, plain-HTTP Apify Actors built for B2B lead enrichment, ATS hiring velocity tracking, iOS App Store pain-point mining, GitHub cash bounty scanning, and Hacker News startup signal radar. Every Actor avoids headless Chrome overhead (`~57–159 MB` RAM, `1.2–4.7s` live runtime), exposes an **MCP server tool** for Claude Desktop / Cursor / Windsurf / n8n AI Agents, and enforces strict **Zero-Charge-on-Error Pay-Per-Event (PPE)** billing (results are pushed before charging; failed or empty items cost `$0`).
+5 live, plain-HTTP Apify Actors built for B2B lead enrichment, ATS hiring velocity tracking, iOS App Store pain-point mining, GitHub cash bounty scanning, and Hacker News startup signal radar. Every Actor avoids headless Chrome overhead (`~57-159 MB` RAM, `1.2-4.7s` live runtime), exposes an **MCP server tool** for Claude Desktop, Cursor, Windsurf, Cline, VS Code Copilot MCP, and n8n AI Agents, and enforces strict **zero-charge-on-error Pay-Per-Event (PPE)** billing (results are pushed before charging; failed or empty items cost `$0`).
+
+> Companion MCP setup repo (copy-paste configs for Claude Desktop, Cursor, Windsurf, Cline, VS Code, OpenAI Agents SDK): [nhismxzje07/browserless-apify-mcp-kit](https://github.com/nhismxzje07/browserless-apify-mcp-kit)
 
 ---
 
 ## Live Preview Snapshots
+
+![5 live browserless Apify MCP data tools overview](assets/preview-5-live-mcp-suite.png)
 
 | Show HN -> Lead Enrichment Pipeline | SEO & Tech-Stack Enricher |
 |:---:|:---:|
@@ -16,7 +20,7 @@
 
 ---
 
-## Live Actors & 1-Click Try-It Examples
+## Live Public Actors & 1-Click Try-It Examples (5)
 
 | Actor | Store | Live Example | Verified Benchmark | PPE Pricing (Free / Bronze / Silver / Gold) |
 |-------|-------|--------------|--------------------|---------------------------------------------|
@@ -28,9 +32,11 @@
 
 > Pricing reflects live Apify Store PPE tiers (plus Apify's standard `$0.00005` actor start event). For machine-readable tool discovery, see [`llms.txt`](llms.txt).
 
+> **Built & Queued Next (private until Apify monthly publication slot unlocks):** Remote Jobs Signal Radar, YC Startup Directory Radar, and AI SEO / GEO / llms.txt Audit. No public Store links are listed yet to keep every link in this repo live.
+
 ---
 
-## Ready-to-Import n8n Workflow Templates (4 Workflows)
+## Ready-to-Import n8n Workflow Templates (4 Live)
 
 | Workflow | Raw JSON URL | Description |
 |----------|--------------|-------------|
@@ -39,16 +45,21 @@
 | `workflows/03-appstore-competitor-painpoints-digest.json` | [Raw](https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/03-appstore-competitor-painpoints-digest.json) | Weekly App Store competitor 1-3 star review churn and pain-point digest posted to Slack or Notion. |
 | `workflows/04-ats-hiring-velocity-to-outbound.json` | [Raw](https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/04-ats-hiring-velocity-to-outbound.json) | Weekly Greenhouse/Lever/Ashby hiring velocity scan chained into domain tech-stack & SEO enrichment for Slack and Sheets/CRM outbound lists. |
 
+### Queued Workflows (`workflows/upcoming/`)
+Pre-staged JSON drafts waiting on Apify publication slots for their target Actors (do not import until those Actors become public):
+- `workflows/upcoming/05-remote-tech-jobs-daily-digest.json`: daily remote tech jobs salary/region digest for Slack or Telegram.
+- `workflows/upcoming/06-yc-hiring-to-geo-seo-outbound.json`: hiring YC startups audited for `geoReadinessScore < 70` and routed to Sheets/Slack.
+
 ### 3-Step n8n Import Guide
-1. **Import from URL** — In n8n: Workflows -> Import -> From URL -> paste any Raw JSON URL above.
-2. **Set environment variables** — Add `APIFY_TOKEN` (plus `SLACK_WEBHOOK_URL` / `DISCORD_OR_TELEGRAM_WEBHOOK_URL` / `SLACK_OR_NOTION_WEBHOOK_URL`) in n8n Settings -> Environment Variables. Zero hardcoded credentials.
-3. **Execute & Schedule** — Run once manually to verify output fields, then enable the schedule trigger.
+1. **Import from URL**: In n8n, open Workflows -> Import -> From URL -> paste any Raw JSON URL above.
+2. **Set environment variables**: Add `APIFY_TOKEN` (plus `SLACK_WEBHOOK_URL` / `DISCORD_OR_TELEGRAM_WEBHOOK_URL` / `SLACK_OR_NOTION_WEBHOOK_URL`) in n8n Settings -> Environment Variables. Zero hardcoded credentials.
+3. **Execute & Schedule**: Run once manually to verify output fields, then enable the schedule trigger.
 
 ---
 
-## 1-Click MCP Setup (Claude Desktop / Cursor / Windsurf / n8n AI Agent)
+## 1-Click MCP Setup (All 5 Live Actors)
 
-Copy `mcp/mcp.json` or paste the snippet below into your MCP client config:
+Copy [`mcp/mcp.json`](mcp/mcp.json) or visit [browserless-apify-mcp-kit](https://github.com/nhismxzje07/browserless-apify-mcp-kit) for full client-specific configs (Claude Desktop, Cursor, Windsurf, Cline, VS Code Copilot MCP, OpenAI Agents SDK).
 
 ### Direct Remote MCP URL (Cursor / Windsurf / n8n AI Agent)
 ```json
@@ -80,7 +91,7 @@ Copy `mcp/mcp.json` or paste the snippet below into your MCP client config:
 }
 ```
 
-### Direct SSE / HTTP Endpoint
+### Direct HTTP / SSE Endpoint
 ```
 https://mcp.apify.com?tools=actors,nhismxzje/seo-tech-lead-enricher,nhismxzje/appstore-aso-intel,nhismxzje/github-bounty-oss-radar,nhismxzje/hn-startup-signal-radar,nhismxzje/ats-hiring-signal-radar
 ```
@@ -94,7 +105,7 @@ https://mcp.apify.com?tools=actors,nhismxzje/seo-tech-lead-enricher,nhismxzje/ap
 ---
 
 ## License
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details.
 
 ## Creator
 **Nhim Nguyen** ([nhismxzje on Apify](https://apify.com/nhismxzje) · [@nhismxzje on X](https://x.com/nhismxzje))

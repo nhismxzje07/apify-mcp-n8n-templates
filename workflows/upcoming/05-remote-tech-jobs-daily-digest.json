@@ -1,0 +1,164 @@
+{
+  "name": "Daily Remote Tech Jobs Digest (Himalayas/Remotive/Jobicy/Arbeitnow) -> Salary & Region Filter -> Slack / Telegram",
+  "nodes": [
+    {
+      "id": "schedule-trigger",
+      "name": "Daily 08:15 UTC Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [220, 300],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "cronExpression": "15 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fetch-remote-jobs",
+      "name": "Fetch Remote Tech Jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [470, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~remote-jobs-signal-radar/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"sources\": [\"himalayas\", \"remotive\", \"jobicy\", \"arbeitnow\"],\n  \"keywords\": [\"engineer\", \"developer\", \"ai\", \"backend\"],\n  \"remoteOnly\": true,\n  \"minSalaryUsd\": 80000,\n  \"maxJobs\": 50\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "filter-salary-region",
+      "name": "Filter Salary & Region",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [730, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Adjust thresholds to match your target role and region\nconst minSalaryUsd = 80000;\nconst allowedRegions = ['worldwide', 'anywhere', 'global', 'us', 'usa', 'united states', 'americas', 'europe', 'emea', 'apac'];\n\nconst matches = $input.all()\n  .map((item) => item.json)\n  .filter((job) => job && job.title && job.applyUrl)\n  .filter((job) => {\n    const salaryOk = !job.salaryMaxUsd && !job.salaryMinUsd\n      ? minSalaryUsd === 0\n      : (job.salaryMaxUsd || job.salaryMinUsd || 0) >= minSalaryUsd;\n    const region = String(job.remoteRegion || 'worldwide').toLowerCase();\n    const regionOk = allowedRegions.some((r) => region.includes(r));\n    return salaryOk && regionOk;\n  })\n  .sort((a, b) => (b.salaryMaxUsd || b.salaryMinUsd || 0) - (a.salaryMaxUsd || a.salaryMinUsd || 0));\n\nif (matches.length === 0) {\n  return [{ json: { count: 0, text: '', items: [] } }];\n}\n\nconst lines = matches.slice(0, 15).map((job, idx) => {\n  const min = job.salaryMinUsd ? `$${Math.round(job.salaryMinUsd / 1000)}k` : '';\n  const max = job.salaryMaxUsd ? `$${Math.round(job.salaryMaxUsd / 1000)}k` : '';\n  const salary = min && max ? `${min}-${max}` : (min || max || 'n/a');\n  const region = job.remoteRegion || 'Worldwide';\n  return `${idx + 1}. ${job.title} @ ${job.companyName} (${salary}, ${region}, ${job.source}) -> ${job.applyUrl}`;\n});\n\nconst text = [\n  `Remote Tech Jobs Digest (${matches.length} matches >= $${minSalaryUsd.toLocaleString()})`,\n  '',\n  ...lines\n].join('\\n');\n\nreturn [{ json: { count: matches.length, text, items: matches } }];"
+      }
+    },
+    {
+      "id": "has-jobs",
+      "name": "Any Matching Jobs?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [980, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.count}}",
+              "operation": "greaterThan",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "notify-slack-telegram",
+      "name": "Send Slack / Telegram Digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1230, 220],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_OR_TELEGRAM_WEBHOOK_URL}}",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"text\": \"={{$json.text}}\"\n}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Daily 08:15 UTC Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Remote Tech Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Remote Tech Jobs": {
+      "main": [
+        [
+          {
+            "node": "Filter Salary & Region",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Salary & Region": {
+      "main": [
+        [
+          {
+            "node": "Any Matching Jobs?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Matching Jobs?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack / Telegram Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    "remote-jobs",
+    "hiring",
+    "slack",
+    "telegram",
+    "apify",
+    "daily",
+    "upcoming"
+  ]
+}

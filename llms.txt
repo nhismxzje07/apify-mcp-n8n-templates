@@ -1,13 +1,14 @@
-# Nhim Nguyen (nhismxzje) — Browserless Apify MCP Data Tools & n8n Templates
+# Nhim Nguyen (nhismxzje) - Browserless Apify MCP Data Tools & n8n Templates
 
-> Five fast, plain-HTTP Apify Actors designed for AI agents (MCP) and n8n automation. Zero headless Chrome overhead, ~50-159 MB RAM, 1.2-4.7s runtime, and push-before-charge Pay-Per-Event (PPE) billing where errors or empty results cost $0.
+> Five live, plain-HTTP Apify Actors designed for AI agents (MCP) and n8n automation. Zero headless Chrome overhead, ~57-159 MB RAM, 1.2-4.7s runtime, and push-before-charge Pay-Per-Event (PPE) billing where errors or empty results cost $0.
 
-## MCP Endpoint (All 5 Tools)
+## MCP Endpoint (All 5 Live Tools)
 - Direct URL: `https://mcp.apify.com?tools=actors,nhismxzje/seo-tech-lead-enricher,nhismxzje/appstore-aso-intel,nhismxzje/github-bounty-oss-radar,nhismxzje/hn-startup-signal-radar,nhismxzje/ats-hiring-signal-radar`
 - Config JSON: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/mcp/mcp.json
+- Full MCP Setup Kit: https://github.com/nhismxzje07/browserless-apify-mcp-kit
 - Auth header: `Authorization: Bearer ${APIFY_TOKEN}`
 
-## Tools, Endpoints, Benchmarks & Confirmed PPE Pricing
+## Live Public Tools, Endpoints, Benchmarks & Confirmed PPE Pricing (5)
 
 ### 1. `nhismxzje/seo-tech-lead-enricher`
 - Store: https://apify.com/nhismxzje/seo-tech-lead-enricher
@@ -49,14 +50,18 @@
 - Verified Benchmark: 2.31s actor / 2.53s real on 123 MB peak footprint (Stripe 716 roles, Linear 31 roles, Palantir 315 roles).
 - Pricing: `company-hiring-profile` (primary) Free $0.0060 | Bronze $0.0050 | Silver $0.0040 | Gold $0.0030; `job-posting-extracted` (`outputMode: "jobs"` only) Free $0.0015 | Bronze $0.0012 | Silver $0.0010 | Gold $0.0008 (0 on error).
 
-## n8n Workflow Templates (Raw JSON URLs)
+## Live n8n Workflow Templates (4 Raw JSON URLs)
 - 01 Show HN to B2B Lead Enrichment: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/01-hn-to-b2b-lead-enrichment.json
 - 02 GitHub High-Value Bounties Alert: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/02-github-high-value-bounties-alert.json
 - 03 App Store Competitor Pain-Points Digest: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/03-appstore-competitor-painpoints-digest.json
 - 04 ATS Hiring Velocity to Outbound: https://raw.githubusercontent.com/nhismxzje07/apify-mcp-n8n-templates/main/workflows/04-ats-hiring-velocity-to-outbound.json
 
+## Built & Queued Next (Private Until Apify Publication Slot Unlocks)
+Three additional plain-HTTP Actors and two companion n8n workflows (stored under `workflows/upcoming/`) are built and waiting on Apify's monthly publication quota: Remote Jobs Signal Radar, YC Startup Directory Radar, and AI SEO / GEO / llms.txt Audit. No public Apify URLs are listed until published.
+
 ## Creator
 - Brand: Nhim Nguyen (`nhismxzje`)
 - Apify Profile: https://apify.com/nhismxzje
-- GitHub Repo: https://github.com/nhismxzje07/apify-mcp-n8n-templates
+- Templates Repo: https://github.com/nhismxzje07/apify-mcp-n8n-templates
+- MCP Setup Kit Repo: https://github.com/nhismxzje07/browserless-apify-mcp-kit
 - X: https://x.com/nhismxzje

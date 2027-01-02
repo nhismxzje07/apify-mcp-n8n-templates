@@ -1,0 +1,255 @@
+{
+  "name": "YC Hiring Startups -> AI SEO / GEO / llms.txt Audit (< 70) -> Google Sheets & Slack Outbound",
+  "nodes": [
+    {
+      "id": "schedule-trigger",
+      "name": "Weekly Tuesday 08:30 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [220, 300],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "cronExpression": "30 8 * * 2"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fetch-yc-startups",
+      "name": "Fetch Hiring YC Startups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [470, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~yc-startup-directory-radar/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"isHiringOnly\": true,\n  \"batch\": \"W26\",\n  \"industry\": \"B2B\",\n  \"maxItems\": 25,\n  \"enrichWebsite\": true\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "extract-domains",
+      "name": "Extract Unique Domains & YC Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 300],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const byDomain = {};\nconst domains = [];\n\nfor (const item of $input.all()) {\n  const row = item.json || {};\n  if (!row.website) continue;\n  let host = '';\n  try {\n    host = new URL(row.website.startsWith('http') ? row.website : `https://${row.website}`).hostname.replace(/^www\\./, '').toLowerCase();\n  } catch {\n    continue;\n  }\n  if (!host || byDomain[host]) continue;\n  domains.push(host);\n  byDomain[host] = {\n    name: row.name || host,\n    batch: row.batch || '',\n    industry: row.industry || '',\n    teamSize: row.teamSize ?? '',\n    oneLiner: row.oneLiner || '',\n    ycUrl: row.ycUrl || '',\n    publicEmails: row.websiteEnrichment?.publicEmails || []\n  };\n}\n\nreturn [{ json: { domains, domainCount: domains.length, byDomain } }];"
+      }
+    },
+    {
+      "id": "has-domains",
+      "name": "Has Domains?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [960, 300],
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.domainCount}}",
+              "operation": "greaterThan",
+              "value2": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "audit-geo-llms",
+      "name": "Audit AI SEO / GEO / llms.txt Readiness",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1210, 220],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/nhismxzje~ai-seo-geo-llms-audit/run-sync-get-dataset-items",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{'Bearer ' + $env.APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"domains\": {{JSON.stringify($json.domains)}},\n  \"checkLlmsFull\": true,\n  \"maxDomains\": 50,\n  \"timeoutMs\": 12000\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "filter-geo-score",
+      "name": "Filter geoReadinessScore < 70 & Merge",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1460, 220],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const byDomain = $('Extract Unique Domains & YC Metadata').first().json.byDomain || {};\n\nconst qualified = $input.all()\n  .map((item) => item.json || {})\n  .filter((audit) => !audit.error && typeof audit.geoReadinessScore === 'number' && audit.geoReadinessScore < 70)\n  .sort((a, b) => a.geoReadinessScore - b.geoReadinessScore)\n  .map((audit) => {\n    const key = String(audit.domain || '').replace(/^www\\./, '').toLowerCase();\n    const yc = byDomain[key] || {};\n    const firstFix = (audit.actionableFixes || [])[0] || '';\n    return {\n      json: {\n        companyName: yc.name || key,\n        domain: key,\n        batch: yc.batch || '',\n        industry: yc.industry || '',\n        teamSize: yc.teamSize ?? '',\n        geoReadinessScore: audit.geoReadinessScore,\n        grade: audit.grade || '',\n        hasLlmsTxt: Boolean(audit.hasLlmsTxt),\n        hasLlmsFullTxt: Boolean(audit.hasLlmsFullTxt),\n        blockedAiBots: (audit.blockedAiBots || []).join(', '),\n        topFix: firstFix,\n        primaryEmail: (yc.publicEmails || [])[0] || '',\n        ycUrl: yc.ycUrl || ''\n      }\n    };\n  });\n\nreturn qualified;"
+      }
+    },
+    {
+      "id": "sheets-outbound-row",
+      "name": "Google Sheets Outbound Row (Swap with Sheets Node)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [1720, 140],
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            { "name": "companyName", "value": "={{$json.companyName}}" },
+            { "name": "domain", "value": "={{$json.domain}}" },
+            { "name": "batch", "value": "={{$json.batch}}" },
+            { "name": "geoReadinessScore", "value": "={{String($json.geoReadinessScore)}}" },
+            { "name": "grade", "value": "={{$json.grade}}" },
+            { "name": "hasLlmsTxt", "value": "={{String($json.hasLlmsTxt)}}" },
+            { "name": "hasLlmsFullTxt", "value": "={{String($json.hasLlmsFullTxt)}}" },
+            { "name": "blockedAiBots", "value": "={{$json.blockedAiBots}}" },
+            { "name": "topFix", "value": "={{$json.topFix}}" },
+            { "name": "primaryEmail", "value": "={{$json.primaryEmail}}" },
+            { "name": "ycUrl", "value": "={{$json.ycUrl}}" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "slack-agency-alert",
+      "name": "Send Slack Agency Outbound Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1720, 320],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SLACK_WEBHOOK_URL}}",
+        "authentication": "none",
+        "headers": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"text\": \"{{'YC GEO Lead: ' + $json.companyName + ' (' + $json.batch + ') | ' + $json.domain + ' | GEO Score ' + $json.geoReadinessScore + ' (' + $json.grade + ') | llms.txt: ' + $json.hasLlmsTxt + ' | Fix: ' + ($json.topFix || 'review report') + ' | Email: ' + ($json.primaryEmail || 'none')}}\"\n}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Tuesday 08:30 UTC": {
+      "main": [
+        [
+          {
+            "node": "Fetch Hiring YC Startups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Hiring YC Startups": {
+      "main": [
+        [
+          {
+            "node": "Extract Unique Domains & YC Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Unique Domains & YC Metadata": {
+      "main": [
+        [
+          {
+            "node": "Has Domains?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Domains?": {
+      "main": [
+        [
+          {
+            "node": "Audit AI SEO / GEO / llms.txt Readiness",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Audit AI SEO / GEO / llms.txt Readiness": {
+      "main": [
+        [
+          {
+            "node": "Filter geoReadinessScore < 70 & Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter geoReadinessScore < 70 & Merge": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets Outbound Row (Swap with Sheets Node)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Slack Agency Outbound Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    "y-combinator",
+    "geo-seo",
+    "llms-txt",
+    "b2b-outbound",
+    "google-sheets",
+    "slack",
+    "apify",
+    "upcoming"
+  ]
+}
