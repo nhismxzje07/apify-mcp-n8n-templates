@@ -2,7 +2,7 @@
 
 5 live, plain-HTTP Apify Actors built for B2B lead enrichment, ATS hiring velocity tracking, iOS App Store pain-point mining, GitHub cash bounty scanning, and Hacker News startup signal radar. Every Actor avoids headless Chrome overhead (`~57-159 MB` RAM, `1.2-4.7s` live runtime), exposes an **MCP server tool** for Claude Desktop, Cursor, Windsurf, Cline, VS Code Copilot MCP, and n8n AI Agents, and enforces strict **zero-charge-on-error Pay-Per-Event (PPE)** billing (results are pushed before charging; failed or empty items cost `$0`).
 
-> Companion MCP setup repo (copy-paste configs for Claude Desktop, Cursor, Windsurf, Cline, VS Code, OpenAI Agents SDK): [nhismxzje07/browserless-apify-mcp-kit](https://github.com/nhismxzje07/browserless-apify-mcp-kit)
+> Companion MCP setup repo (copy-paste configs for Claude Desktop, Cursor, Windsurf, Cline, VS Code, OpenAI Agents SDK): [nhismxzje07/browserless-apify-mcp-kit](https://github.com/nhismxzje07/browserless-apify-mcp-kit) · [Live Setup Hub (GitHub Pages)](https://nhismxzje07.github.io/browserless-apify-mcp-kit/)
 
 ---
 
